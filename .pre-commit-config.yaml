@@ -24,12 +24,12 @@ repos:
           )
         args: [--unique]
   - repo: https://github.com/adamchainz/blacken-docs
-    rev: 1.20.0
+    rev: 1.21.0
     hooks:
       # auto format Python codes within docstrings
       - id: blacken-docs
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.6
+    rev: v0.17.6
     hooks:
       # lint & attempt to correct failures (e.g. pyupgrade)
       - id: ruff-check
@@ -37,7 +37,7 @@ repos:
       # compatible replacement for black
       - id: ruff-format
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: 0.38.0
+    rev: 0.40.0
     hooks:
       # verify github syntaxes
       - id: check-github-workflows
