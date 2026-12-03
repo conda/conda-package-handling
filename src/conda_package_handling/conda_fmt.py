@@ -189,6 +189,9 @@ class CondaFormat_v2(AbstractBaseFormat):
             )
 
             for component, files in components_files:
+                # Order by archive path, which uses forward slashes on every platform.
+                files.sort(key=lambda path: path.replace(os.sep, "/"))
+
                 # If size is known, the decompressor may be able to allocate less memory.
                 # The compressor will error if size is not correct.
                 with tarfile.TarFile(fileobj=NullWriter(), mode="w") as sizer:  # type: ignore
