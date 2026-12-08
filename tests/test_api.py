@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 
 import pytest
+from conda_package_streaming.package_streaming import stream_conda_component
 
 import conda_package_handling
 import conda_package_handling.tarball
@@ -471,6 +472,33 @@ def test_convert_keyerror(tmpdir, mocker):
     # interrupted after ".conda" was created
     with pytest.raises(KeyboardInterrupt):
         api._convert(tarfile, ".conda", tmpdir)
+
+
+def test_create_conda_member_order(tmp_path):
+    prefix = tmp_path / "prefix"
+    files = {
+        "lib/module.py": "x = 1",
+        "lib0.txt": "package data",
+        "info/recipe/meta.yaml": "package: demo",
+        "info/recipe0.txt": "recipe notes",
+    }
+    _write_package_dir(prefix, files)
+
+    forward = api.create(prefix, list(files), str(tmp_path / "forward.conda"))
+    reverse = api.create(
+        prefix, [os.path.normpath(f) for f in reversed(files)], str(tmp_path / "reverse.conda")
+    )
+
+    def member_names(archive, component):
+        return [m.name for _, m in stream_conda_component(archive, component=component)]
+
+    for component, expected in (
+        ("info", {"info/recipe/meta.yaml", "info/recipe0.txt"}),
+        ("pkg", {"lib/module.py", "lib0.txt"}),
+    ):
+        names = member_names(forward, component)
+        assert set(names) == expected
+        assert names == member_names(reverse, component)
 
 
 def test_create_filelist(tmpdir, mocker):
