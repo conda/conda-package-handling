@@ -19,19 +19,19 @@ TEST_CONDA = Path(data_dir, test_package_name + ".conda")
 TEST_TARBZ = Path(data_dir, test_package_name + ".tar.bz2")
 
 
-def test_extract_create(tmpdir):
+def test_extract_create(tmp_path: Path):
     for format, infile, outfile in (
         (CondaFormat_v2, TEST_CONDA, "newmock.conda"),
         (CondaTarBZ2, TEST_TARBZ, "newmock.tar.bz2"),
     ):
-        both_path = Path(tmpdir, f"mkdirs-{outfile.split('.', 1)[-1]}")
+        both_path = tmp_path / f"mkdirs-{outfile.split('.', 1)[-1]}"
 
         # these old APIs don't guarantee Path-like's
         format.extract(infile, str(both_path))
         assert sorted(os.listdir(both_path)) == sorted(["lib", "info"])
 
         if format == CondaFormat_v2:
-            info_path = Path(tmpdir, "info-only")
+            info_path = tmp_path / "info-only"
             format.extract_info(TEST_CONDA, str(info_path))  # type: ignore
             assert os.listdir(info_path) == ["info"]
 
@@ -39,13 +39,13 @@ def test_extract_create(tmpdir):
         format.create(
             both_path,
             filelist,
-            tmpdir / outfile,
+            tmp_path / outfile,
             # compression_tuple is for libarchive compatibility. Instead, pass
             # compressor=(compressor factory function)
             compression_tuple=(".tar.zst", "zstd", "zstd:compression-level=1"),
         )
 
-        assert (tmpdir / outfile).exists()
+        assert (tmp_path / outfile).exists()
 
         with pytest.raises(ValueError):
             CondaFormat_v2.create(
