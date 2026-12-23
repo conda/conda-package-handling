@@ -107,20 +107,16 @@ def test_api_extract_conda_v2_implicit_path(testing_workdir):
     assert os.path.isfile(os.path.join(testing_workdir, test_package_name, "info", "index.json"))
 
 
-def test_api_extract_conda_v2_no_destdir_relative_path(testing_workdir):
-    cwd = os.getcwd()
-    os.chdir(testing_workdir)
-    try:
-        condafile = os.path.join(data_dir, test_package_name + ".conda")
-        local_condafile = os.path.join(testing_workdir, os.path.basename(condafile))
-        shutil.copy2(condafile, local_condafile)
+def test_api_extract_conda_v2_no_destdir_relative_path(testing_workdir, monkeypatch):
+    monkeypatch.chdir(testing_workdir)
+    condafile = os.path.join(data_dir, test_package_name + ".conda")
+    local_condafile = os.path.join(testing_workdir, os.path.basename(condafile))
+    shutil.copy2(condafile, local_condafile)
 
-        condafile = os.path.basename(local_condafile)
-        assert os.path.exists(condafile)
-        # cli passes dest=None, prefix=None
-        api.extract(condafile, None, prefix=None)
-    finally:
-        os.chdir(cwd)
+    condafile = os.path.basename(local_condafile)
+    assert os.path.exists(condafile)
+    # cli passes dest=None, prefix=None
+    api.extract(condafile, None, prefix=None)
 
 
 def test_api_extract_conda_v2_explicit_path(testing_workdir):
@@ -448,7 +444,7 @@ def test_convert_bad_extension(testing_workdir):
     api._convert("pinkie.rar", ".conda", testing_workdir)
 
 
-def test_convert_keyerror(tmpdir, mocker):
+def test_convert_keyerror(tmp_path: Path, mocker):
     tarfile = os.path.join(data_dir, test_package_name + ".tar.bz2")
 
     mocker.patch(
@@ -458,10 +454,10 @@ def test_convert_keyerror(tmpdir, mocker):
 
     # interrupted before ".conda" was created
     with pytest.raises(KeyboardInterrupt):
-        api._convert(tarfile, ".conda", tmpdir)
+        api._convert(tarfile, ".conda", tmp_path)
 
     def create_file_and_raise(*args, **kwargs):
-        out_fn = Path(tmpdir, Path(tarfile[: -len(".tar.bz2")] + ".conda").name)
+        out_fn = tmp_path / Path(tarfile[: -len(".tar.bz2")] + ".conda").name
         print("out fn", out_fn)
         out_fn.write_text("")
         raise KeyboardInterrupt()
@@ -470,25 +466,25 @@ def test_convert_keyerror(tmpdir, mocker):
 
     # interrupted after ".conda" was created
     with pytest.raises(KeyboardInterrupt):
-        api._convert(tarfile, ".conda", tmpdir)
+        api._convert(tarfile, ".conda", tmp_path)
 
 
-def test_create_filelist(tmpdir, mocker):
+def test_create_filelist(tmp_path: Path, mocker):
     # another bad API, tested for coverage
-    filelist = Path(tmpdir, "filelist.txt")
+    filelist = tmp_path / "filelist.txt"
     filelist.write_text("\n".join(["filelist.txt", "anotherfile"]))
 
     # when looking for filelist-not-found.txt
     with pytest.raises(FileNotFoundError):
-        api.create(str(tmpdir), "filelist-not-found.txt", str(tmpdir / "newconda.conda"))
+        api.create(tmp_path, "filelist-not-found.txt", str(tmp_path / "newconda.conda"))
 
     # when adding anotherfile
     with pytest.raises(FileNotFoundError):
-        api.create(str(tmpdir), str(filelist), str(tmpdir / "newconda.conda"))
+        api.create(tmp_path, str(filelist), str(tmp_path / "newconda.conda"))
 
     # unrecognized target extension
     with pytest.raises(ValueError):
-        api.create(str(tmpdir), str(filelist), str(tmpdir / "newpackage.rar"))
+        api.create(tmp_path, str(filelist), str(tmp_path / "newpackage.rar"))
 
     def create_file_and_raise(prefix, file_list, out_fn, *args, **kwargs):
         Path(prefix, out_fn).write_text("")
@@ -501,10 +497,10 @@ def test_create_filelist(tmpdir, mocker):
 
     # failure inside inner create()
     with pytest.raises(KeyboardInterrupt):
-        api.create(str(tmpdir), str(filelist), str(tmpdir / "newpackage.conda"))
+        api.create(tmp_path, str(filelist), str(tmp_path / "newpackage.conda"))
 
 
-def test_api_transmute_fail_validation(tmpdir, mocker):
+def test_api_transmute_fail_validation(tmp_path: Path, mocker):
     package = os.path.join(data_dir, test_package_name + ".conda")
 
     # this code is only called for .conda -> .tar.bz2; a streaming validate for
@@ -514,11 +510,11 @@ def test_api_transmute_fail_validation(tmpdir, mocker):
         return_value=(str(package), {"missing-file.txt"}, {"mismatched-size.txt"}),
     )
 
-    errors = api.transmute(package, ".tar.bz2", tmpdir)
+    errors = api.transmute(package, ".tar.bz2", tmp_path)
     assert errors
 
 
-def test_api_transmute_fail_validation_to_conda(tmpdir, mocker):
+def test_api_transmute_fail_validation_to_conda(tmp_path: Path, mocker):
     package = os.path.join(data_dir, test_package_name + ".tar.bz2")
 
     mocker.patch(
@@ -526,13 +522,13 @@ def test_api_transmute_fail_validation_to_conda(tmpdir, mocker):
         return_value=(str(package), {"missing-file.txt"}, {"mismatched-size.txt"}),
     )
 
-    errors = api.transmute(package, ".conda", tmpdir, zstd_compress_level=3)
+    errors = api.transmute(package, ".conda", tmp_path, zstd_compress_level=3)
     assert errors
 
 
-def test_api_transmute_fail_validation_2(tmpdir, mocker):
+def test_api_transmute_fail_validation_2(tmp_path: Path, mocker):
     package = os.path.join(data_dir, test_package_name + ".conda")
-    tmptarfile = tmpdir / Path(package).name
+    tmptarfile = tmp_path / Path(package).name
     shutil.copy(package, tmptarfile)
 
     mocker.patch(
@@ -545,7 +541,7 @@ def test_api_transmute_fail_validation_2(tmpdir, mocker):
     assert errors
 
 
-def test_api_translates_exception(mocker, tmpdir):
+def test_api_translates_exception(mocker, tmp_path: Path):
     from conda_package_streaming.extract import exceptions as cps_exceptions
 
     tarfile = os.path.join(data_dir, test_package_name + ".tar.bz2")
@@ -558,7 +554,7 @@ def test_api_translates_exception(mocker, tmpdir):
 
     # should this be exported from the api or inherit from InvalidArchiveError?
     with pytest.raises(exceptions.CaseInsensitiveFileSystemError):
-        api.extract(tarfile, tmpdir)
+        api.extract(tarfile, tmp_path)
 
 
 def test_zstd_pledged_size(testing_workdir):

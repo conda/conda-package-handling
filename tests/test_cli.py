@@ -8,7 +8,7 @@ import conda_package_handling.cli as cli
 from .test_api import data_dir, test_package_name
 
 
-def test_cli(tmpdir, mocker):
+def test_cli(tmp_path: Path, mocker):
     """
     Code coverage for the cli.
     """
@@ -16,19 +16,19 @@ def test_cli(tmpdir, mocker):
         [
             "x",
             str(Path(data_dir, test_package_name + ".tar.bz2")),
-            f"--prefix={tmpdir}",
+            f"--prefix={tmp_path}",
         ],
         [
             "x",
             str(Path(data_dir, test_package_name + ".conda")),
             "--info",
-            f"--prefix={tmpdir}",
+            f"--prefix={tmp_path}",
         ],
         [
             "c",
-            str(Path(tmpdir, test_package_name)),
+            str(tmp_path / test_package_name),
             ".tar.bz2",
-            f"--out-folder={tmpdir}",
+            f"--out-folder={tmp_path}",
         ],
     ]:
         cli.main(args=command)
@@ -46,7 +46,7 @@ def test_cli(tmpdir, mocker):
             "t",
             str(Path(data_dir, test_package_name + ".tar.bz2")),
             ".conda",
-            f"--out-folder={tmpdir}",
+            f"--out-folder={tmp_path}",
         ]
         cli.main(args=command)
 
