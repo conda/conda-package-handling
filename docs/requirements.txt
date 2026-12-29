@@ -1,6 +1,6 @@
 conda-package-streaming>=0.13.0
 furo
-mdit-py-plugins>=0.7.0
+mdit-py-plugins>=0.8.0
 myst-parser
 sphinx
 sphinx-argparse
